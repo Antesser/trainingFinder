@@ -6,11 +6,12 @@ const (
 	Admin string = "admin"
 )
 
+// role should be equal to db
 var (
 	Roles = map[string]string{
-		"5": Admin,
-		"6": Coach,
-		"7": User,
+		"1": Admin,
+		"2": Coach,
+		"3": User,
 	}
 )
 

@@ -101,7 +101,11 @@ func (s *Server) UpdateTraining(ctx context.Context, req *trainingPkg.UpdateTrai
 		nil
 }
 func (s *Server) DeleteTraining(ctx context.Context, req *trainingPkg.DeleteTrainingRequest) (*trainingPkg.DeleteTrainingResponse, error) {
-	err := s.trainingService.DeleteTraining(ctx, req.Id)
+	id, err := uuid.Parse(req.Id)
+    if err != nil {
+        return nil, status.Errorf(codes.InvalidArgument, "invalid uuid: %v", err)
+    }
+	err = s.trainingService.DeleteTraining(ctx, id)
 	if err != nil {
 		if errors.Is(err, model.ErrTrainingNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())

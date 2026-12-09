@@ -40,7 +40,6 @@ func main() {
 		log.Fatal("Failed to load config:", err)
 	}
 	dbURL := cfg.PostgresURL()
-	log.Println("dbURL", dbURL)
 	ctx := context.Background()
 	oldPool, err := pgxpool.New(ctx, dbURL)
 	if err != nil {

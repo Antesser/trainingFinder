@@ -11,7 +11,12 @@ import (
 	grpcMiddleware "github.com/Antesser/trainingFinder/internal/app/controller/middleware/grpc"
 	loggerMiddlewere "github.com/Antesser/trainingFinder/internal/app/controller/middleware/logger"
 	"github.com/Antesser/trainingFinder/internal/config"
+	"github.com/Antesser/trainingFinder/internal/metrics"
+	grpcprom "github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/rs/cors"
 	"go.uber.org/multierr"
 	"google.golang.org/grpc"
@@ -34,6 +39,7 @@ type controller struct {
 	cfg             config.ServerConfig
 	authCfg         config.AuthConfig
 	implementations []ImplementationAdapter // можно запихнуть все серверы в этот интерфейс и сделать по красоте
+	promRegistry    *prometheus.Registry
 }
 
 func New(cfg config.ServerConfig, authCfg config.AuthConfig, implementations ...ImplementationAdapter) Controller {
@@ -41,6 +47,7 @@ func New(cfg config.ServerConfig, authCfg config.AuthConfig, implementations ...
 		cfg:             cfg,
 		authCfg:         authCfg,
 		implementations: implementations,
+		promRegistry:    prometheus.NewRegistry(),
 	}
 }
 
@@ -55,6 +62,18 @@ func (c *controller) ServeGRPC(ctx context.Context) {
 	if err != nil {
 		log.Fatalf("failed with error %v to listen grpc port: %s", err, c.cfg.GRPCPort)
 	}
+
+	grpcServerMetricsCollector := grpcprom.NewServerMetrics(grpcprom.WithServerHandlingTimeHistogram())
+
+	c.promRegistry.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+		grpcServerMetricsCollector,
+	)
+	if err := metrics.Register(c.promRegistry); err != nil {
+		log.Fatalf("failed to register outbox metrics: %v", err)
+	}
+
 	s := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
 			grpcMiddleware.WithAuth(c.cfg.Secret, c.authCfg),
@@ -67,6 +86,8 @@ func (c *controller) ServeGRPC(ctx context.Context) {
 	for _, imp := range c.implementations {
 		imp.RegisterServer(s)
 	}
+
+	grpcServerMetricsCollector.InitializeMetrics(s)
 
 	go func() {
 		reflection.Register(s)
@@ -116,6 +137,17 @@ func (c *controller) ServeHTTP(ctx context.Context) {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("failed to serve http: %v", err)
 			return
+		}
+	}()
+
+	go func() {
+		http.Handle("/metrics", promhttp.HandlerFor(c.promRegistry, promhttp.HandlerOpts{
+			EnableOpenMetrics: true,
+			Registry:          c.promRegistry,
+		}))
+
+		if err := http.ListenAndServe(":8087", nil); err != nil {
+			log.Printf("continue serve health http %v", err)
 		}
 	}()
 }

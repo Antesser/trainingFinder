@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"github.com/google/uuid"
 
+	"github.com/Antesser/trainingFinder/internal/metrics"
 	"github.com/Antesser/trainingFinder/internal/model/outbox"
 	model "github.com/Antesser/trainingFinder/internal/model/training"
 	sq "github.com/Masterminds/squirrel"
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/golangmonster/pgxtransactor"
-	"github.com/google/uuid"
 )
 
 type repository struct {
@@ -37,13 +38,13 @@ func (r *repository) CreateOutboxItem(ctx context.Context, item outbox.OutboxIte
 
 	query, args, err := qb.ToSql()
 	if err != nil {
-
 		return err
 	}
 
 	if _, err = r.pool.Querier(ctx).Exec(ctx, query, args...); err != nil {
 		return err
 	}
+	metrics.IncOutboxCounter(item.Topic)
 	return nil
 }
 
@@ -80,7 +81,8 @@ func (r *repository) ListOutboxItems(ctx context.Context, topic string, limit ui
 
 func (r *repository) DeleteOutboxItem(ctx context.Context, id []uuid.UUID) error {
 	qb := sq.Delete("outbox").
-		Where(sq.Eq{"id": id}).
+		Where(sq.Eq{"key": id}).
+		Suffix("RETURNING channel").
 		PlaceholderFormat(sq.Dollar)
 
 	query, args, err := qb.ToSql()
@@ -88,12 +90,28 @@ func (r *repository) DeleteOutboxItem(ctx context.Context, id []uuid.UUID) error
 		return err
 	}
 
-	tags, err := r.pool.Querier(ctx).Exec(ctx, query, args...)
+	rows, err := r.pool.Querier(ctx).Query(ctx, query, args...)
 	if err != nil {
 		return err
 	}
-	if tags.RowsAffected() == 0 {
+	defer rows.Close()
+
+	var channels []string
+	for rows.Next() {
+		var channel string
+		if err := rows.Scan(&channel); err != nil {
+			return err
+		}
+		channels = append(channels, channel)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	if len(channels) == 0 {
 		return model.ErrTrainingNotFound
 	}
+
+	metrics.DecOutboxCounter(channels)
 	return nil
 }

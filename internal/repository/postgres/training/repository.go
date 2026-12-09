@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/google/uuid"
 
 	model "github.com/Antesser/trainingFinder/internal/model/training"
 	"github.com/Antesser/trainingFinder/internal/utils"
@@ -25,8 +26,8 @@ func New(pool *pgxtransactor.Pool) *repository {
 
 func (r *repository) CreateTraining(ctx context.Context, training model.Training) error {
 	qb := sq.Insert("training").
-		Columns("id", "trainer_id", "user_id", "started_at", "ended_at", "additional_info", "training_name").
-		Values(training.ID, training.TrainerID, training.UserID, training.StartedAt, training.EndedAt, training.AdditionalInfo, training.Name).
+		Columns("id", "trainer_id", "user_id", "started_at", "ended_at", "additional_info", "training_name", "duration").
+		Values(training.ID, training.TrainerID, training.UserID, training.StartedAt, training.EndedAt, training.AdditionalInfo, training.Name, training.Duration).
 		PlaceholderFormat(sq.Dollar)
 
 	query, args, err := qb.ToSql()
@@ -100,7 +101,7 @@ func (r *repository) UpdateTraining(ctx context.Context, updateTraining model.Up
 	}
 	return nil
 }
-func (r *repository) DeleteTraining(ctx context.Context, id string) error {
+func (r *repository) DeleteTraining(ctx context.Context, id uuid.UUID) error {
 	qb := sq.Delete("training").
 		Where(sq.Eq{"id": id}).
 		PlaceholderFormat(sq.Dollar)
