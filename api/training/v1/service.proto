@@ -70,7 +70,7 @@ message CreateTrainingResponse {
 }
 
 message DeleteTrainingRequest {
-  string id = 1[(buf.validate.field).required = true];
+  string id = 1[(buf.validate.field).required = true, (buf.validate.field).string.uuid = true];
 }
 
 message DeleteTrainingResponse {

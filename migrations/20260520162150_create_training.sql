@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS training
 (
     id              TEXT,
     trainer_id      TEXT      NOT NULL,
+    user_id         TEXT     NOT NULL,
     available_from  TIMESTAMP NOT NULL,
     available_to    TIMESTAMP NOT NULL,
     duration        BIGINT    NOT NULL,

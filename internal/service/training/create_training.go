@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Antesser/trainingFinder/internal/kafka"
 	"github.com/Antesser/trainingFinder/internal/model/outbox"
 	model "github.com/Antesser/trainingFinder/internal/model/training"
 )
@@ -17,7 +18,7 @@ func (t *trainingService) CreateTraining(ctx context.Context, trainingModel *mod
 		if err := t.outboxRepo.CreateOutboxItem(ctx, outbox.OutboxItem{
 			Msg:   "Later",
 			Key:   trainingModel.ID,
-			Topic: "someTopic",
+			Topic: kafka.TrainingNotificationsTopic,
 		}); err != nil {
 			return fmt.Errorf("create outbox item: %w", err)
 		}
