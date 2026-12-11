@@ -77,6 +77,7 @@ func (c *controller) ServeGRPC(ctx context.Context) {
 	s := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
 			grpcMiddleware.WithAuth(c.cfg.Secret, c.authCfg),
+			grpcServerMetricsCollector.UnaryServerInterceptor(),
 			loggerMiddlewere.WithLogging(),
 			grpcMiddleware.WithValidation(),
 			grpcMiddleware.WithRecovery(),
@@ -145,7 +146,6 @@ func (c *controller) ServeHTTP(ctx context.Context) {
 			EnableOpenMetrics: true,
 			Registry:          c.promRegistry,
 		}))
-
 		if err := http.ListenAndServe(":8087", nil); err != nil {
 			log.Printf("continue serve health http %v", err)
 		}

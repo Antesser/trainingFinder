@@ -16,6 +16,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - trainingFinder
 
   redis:
     image: redis:7-alpine
@@ -33,6 +35,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - trainingFinder
 
   kafka:
     image: apache/kafka:4.3.1
@@ -57,6 +61,8 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
     volumes:
       - kafka_data:/var/lib/kafka/data
+    networks:
+      - trainingFinder
 
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
@@ -70,6 +76,8 @@ services:
       - DYNAMIC_CONFIG_ENABLED=true
     depends_on:
       - kafka
+    networks:
+      - trainingFinder
 
   prometheus:
     image: prom/prometheus:latest
@@ -78,14 +86,15 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
       - '--storage.tsdb.retention.time=15d'
       - '--web.enable-lifecycle'
-      - '--web.enable-remote-write-receiver'
+    networks:
+      - trainingFinder
 
   grafana:
     image: grafana/grafana:latest
@@ -99,9 +108,11 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/provisioning:/etc/grafana/provisioning
     depends_on:
       - prometheus
+    networks:
+      - trainingFinder
 
 volumes:
   psql_data:
@@ -109,3 +120,6 @@ volumes:
   kafka_data:
   prometheus_data:
   grafana_data:
+
+networks:
+  trainingFinder:
