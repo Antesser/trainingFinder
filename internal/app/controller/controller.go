@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 )
 
 type ImplementationAdapter interface {
@@ -75,6 +76,9 @@ func (c *controller) ServeGRPC(ctx context.Context) {
 	}
 
 	s := grpc.NewServer(
+				grpc.StatsHandler(
+			otelgrpc.NewServerHandler(),
+		),
 		grpc.ChainUnaryInterceptor(
 			grpcMiddleware.WithAuth(c.cfg.Secret, c.authCfg),
 			grpcServerMetricsCollector.UnaryServerInterceptor(),

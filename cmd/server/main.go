@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -29,6 +30,8 @@ import (
 	trainingService "github.com/Antesser/trainingFinder/internal/service/training"
 	userService "github.com/Antesser/trainingFinder/internal/service/users"
 	"github.com/Antesser/trainingFinder/internal/telegram"
+	"github.com/Antesser/trainingFinder/internal/tracing"
+	"github.com/exaring/otelpgx"
 	"github.com/go-co-op/gocron/v2"
 	"github.com/golangmonster/pgxtransactor"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -41,7 +44,23 @@ func main() {
 	}
 	dbURL := cfg.PostgresURL()
 	ctx := context.Background()
-	oldPool, err := pgxpool.New(ctx, dbURL)
+
+	tracingProvider, err := tracing.NewProvider(ctx, cfg.Server.JaegerGRPCAddr, "trainingFinder")
+	if err != nil {
+		log.Fatal("failed to create tracer ", err)
+
+		return
+	}
+
+	poolCfg, err := pgxpool.ParseConfig(dbURL)
+	if err != nil {
+		log.Fatal("parsing postgres config ", err)
+
+		return
+	}
+
+	poolCfg.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithIncludeQueryParameters())
+	oldPool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		log.Fatal("Unable to create connection pool:", err)
 	}
@@ -72,10 +91,11 @@ func main() {
 		log.Print(err)
 		return
 	}
-	if err = tgBot.Run(ctx); err != nil {
-		log.Print(err)
-		return
-	}
+	fmt.Println("bot", tgBot)
+	// if err = tgBot.Run(ctx); err != nil {
+	// 	log.Print(err)
+	// 	return
+	// }
 
 	producer, err := producer.New([]string{cfg.Server.KafkaHost + cfg.Server.KafkaPort})
 	if err != nil {
@@ -119,5 +139,13 @@ func main() {
 	if err != nil {
 		return
 	}
+	shutdownCtx, cancel := context.WithTimeout(ctx, 5000)
+	defer cancel()
+
+	err = tracingProvider.Shutdown(shutdownCtx)
+	if err != nil {
+		log.Fatal("tracing provider shutdown: ", err)
+	}
+
 	log.Println("Application ex")
 }

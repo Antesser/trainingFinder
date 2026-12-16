@@ -29,6 +29,7 @@ type ServerConfig struct {
 	KafkaPort           string        `envconfig:"KAFKA_PORT"`
 	KafkaHost           string        `envconfig:"KAFKA_HOST"`
 	OutboxDuration      time.Duration `envconfig:"OUTBOX_DURATION"`
+	JaegerGRPCAddr      string        `envconfig:"JAEGER_GRPC_ADDR" default:"localhost:4317"`
 }
 
 type DBConfig struct {
